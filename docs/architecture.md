@@ -30,20 +30,24 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Keep React Router routes and the shared API client. Each page (Activities, Teams, Leaderboard, Workouts) fetches from relative `/api` paths, shows a meaningful empty state when the list is empty (for example "No teams yet"), and announces API failures with an element using `role="alert"`. Replace the "Implementation pending" placeholder.
+- Logic tier decision: Implement Express routes and services in `octofit-tracker/backend/src`. Validate input before touching the database and return deliberate 4xx responses (400 for invalid input, 404 for unknown user or team) so Mongoose cast errors never surface as 500s.
+- Data tier decision: Use the existing Mongoose models and seed script in `octofit-tracker/backend/src/models` and `src/scripts/seed.ts`. Do not change the database port (27017) or add authentication; keep the API port private behind the Vite proxy.
+- Activity tracking approach: `POST /api/activities` validates that `userId` and `teamId` are well-formed IDs and reference an existing user and team, then stores `user`, `team`, `type`, and `minutes` with computed `points` and `occurredAt`. `GET /api/activities` lists records.
+- Team management approach: `POST /api/teams` rejects a missing `name` with 400 and stores `name` and `mascot`. `GET /api/teams` returns the stored teams with their members.
+- Leaderboard approach: Aggregate activity points per team, sort by total descending, and return `teamName`, `totalPoints`, and a 1-based `rank`.
+- Workout suggestions approach: Look up the seeded user by email (404 if not found), read recent activity, and return suggestions whose first `focus` matches the user's goal or recent activity, each with a `reason`.
+
+Implementation order (smallest safe steps): data tier first (models and seed), then teams, then activities (they depend on users and teams), then leaderboard (depends on activities), then workout suggestions, and the frontend last, one page at a time against its failing tests.
 
 ## Test plan
 
 Record the commands you run and what each failure means.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`. A failure means a model, schema, or seed problem, or that MongoDB is not running on 27017.
+- API command: `npm run test:api --prefix octofit-tracker/backend`. A failure means a route is missing or does not follow the API contract (status code, response shape, validation).
+- Frontend command: `npm test --prefix octofit-tracker/frontend`. Baseline: 15 tests fail because pages still show "Implementation pending". They expect an empty-state message and a `role="alert"` on API errors. Done when all 15 pass.
+- Backend build command: `npm run build --prefix octofit-tracker/backend`. A failure means a TypeScript error.
+- Frontend build command: `npm run build --prefix octofit-tracker/frontend`. A failure means a TypeScript or bundling error.
+
+Acceptance: all data, API, and frontend tests pass and both builds succeed.
